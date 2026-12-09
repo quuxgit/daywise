@@ -1,0 +1,72 @@
+name: ScheduleApp
+options:
+  bundleIdPrefix: com.scheduleapp
+  developmentLanguage: en
+  usesTabs: false
+  indentationWidth: 2
+  createIntermediateGroups: true
+  defaultDeploymentTarget: "17.0"
+
+packages: {}
+
+targets:
+  ScheduleApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources/ScheduleApp
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.scheduleapp.ScheduleApp
+      GENERATE_INFOPLIST_FILE: NO
+      INFOPLIST_FILE: Sources/ScheduleApp/Info.plist
+    info:
+      path: Sources/ScheduleApp/Info.plist
+    dependencies:
+      - target: ScheduleWidget
+        embed: true
+        codeSign: false
+
+  ScheduleWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources/ScheduleWidget
+      - path: Sources/ScheduleApp/AppGroup.swift
+      - path: Sources/ScheduleApp/Event.swift
+      - path: Sources/ScheduleApp/EventStore.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.scheduleapp.ScheduleApp.ScheduleWidget
+      GENERATE_INFOPLIST_FILE: NO
+      INFOPLIST_FILE: Sources/ScheduleWidget/Info.plist
+    info:
+      path: Sources/ScheduleWidget/Info.plist
+
+configs:
+  Debug:
+    base: Debug
+  Release:
+    base: Release
+
+schemes:
+  ScheduleApp:
+    build:
+      targets:
+        ScheduleApp: all
+        ScheduleWidget: all
+    run:
+      config: Debug
+
+  ScheduleWidget:
+    build:
+      targets:
+        ScheduleWidget: all
+    run:
+      config: Debug
+
+groups:
+  Sources/ScheduleApp:
+    path: Sources/ScheduleApp
+  Sources/ScheduleWidget:
+    path: Sources/ScheduleWidget

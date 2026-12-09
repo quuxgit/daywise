@@ -1,0 +1,128 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get next version
+        id: version
+        run: |
+          git fetch --tags
+          LATEST_TAG=$(git tag -l "v*" | sort -V | tail -n1)
+          if [ -z "$LATEST_TAG" ]; then
+            NEW_VERSION="v1.0.0"
+          else
+            VERSION=${LATEST_TAG#v}
+            IFS='.' read -ra PARTS <<< "$VERSION"
+            MAJOR=${PARTS[0]}
+            MINOR=${PARTS[1]}
+            PATCH=${PARTS[2]}
+            PATCH=$((PATCH + 1))
+            NEW_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
+          fi
+          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+          echo "New version: $NEW_VERSION"
+
+      - name: Install XcodeGen and ldid
+        run: |
+          brew install xcodegen ldid || true
+          xcodegen --version
+          ldid -h > /dev/null 2>&1 || true
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build app (no signing)
+        run: |
+          xcodebuild build \
+            -scheme ScheduleApp \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build
+          
+          echo "Checking build output..."
+          ls -la build/Build/Products/Release-iphoneos/
+          if [ -d "build/Build/Products/Release-iphoneos/ScheduleWidget.appex" ]; then
+            echo "Widget extension found"
+            ls -la build/Build/Products/Release-iphoneos/ScheduleWidget.appex/
+          else
+            echo "WARNING: Widget extension not found!"
+          fi
+
+      - name: Verify embedded Info.plist files
+        run: |
+          APP_PLIST="build/Build/Products/Release-iphoneos/ScheduleApp.app/Info.plist"
+          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleApp.app/PlugIns/ScheduleWidget.appex/Info.plist"
+
+          echo "=== ScheduleApp.app/Info.plist ==="
+          plutil -p "$APP_PLIST" || echo "NOT FOUND: $APP_PLIST"
+
+          echo "=== ScheduleWidget.appex/Info.plist ==="
+          plutil -p "$WIDGET_PLIST" || echo "NOT FOUND: $WIDGET_PLIST"
+
+          if ! plutil -extract NSExtension xml1 -o - "$WIDGET_PLIST" > /dev/null 2>&1; then
+            echo "ERROR: NSExtension missing from widget Info.plist"
+            exit 1
+          fi
+          echo "NSExtension present, OK"
+
+      - name: Sign with ldid (entitlements)
+        run: |
+          ldid -SSources/ScheduleApp/ScheduleApp.entitlements build/Build/Products/Release-iphoneos/ScheduleApp.app/ScheduleApp
+          
+          if [ -f "build/Build/Products/Release-iphoneos/ScheduleWidget.appex/ScheduleWidget" ]; then
+            echo "Signing widget extension..."
+            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements build/Build/Products/Release-iphoneos/ScheduleWidget.appex/ScheduleWidget
+            echo "Widget Info.plist:"
+            plutil -p build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist
+          fi
+
+      - name: Package IPA manually
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/ScheduleApp.app"
+          WIDGET_APPEX="build/Build/Products/Release-iphoneos/ScheduleWidget.appex"
+          
+          rm -rf Payload
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          
+          if [ -d "$WIDGET_APPEX" ]; then
+            echo "Embedding widget extension..."
+            mkdir -p "Payload/ScheduleApp.app/PlugIns"
+            cp -r "$WIDGET_APPEX" "Payload/ScheduleApp.app/PlugIns/"
+            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements "Payload/ScheduleApp.app/PlugIns/ScheduleWidget.appex/ScheduleWidget"
+            echo "Widget embedded successfully"
+          else
+            echo "ERROR: Widget extension not found at $WIDGET_APPEX"
+          fi
+          
+          echo "Checking final IPA structure..."
+          ls -la Payload/ScheduleApp.app/
+          if [ -d "Payload/ScheduleApp.app/PlugIns" ]; then
+            ls -la Payload/ScheduleApp.app/PlugIns/
+          fi
+          
+          zip -r ScheduleApp.ipa Payload
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: Release ${{ steps.version.outputs.version }}
+          files: ScheduleApp.ipa
+          generate_release_notes: true
