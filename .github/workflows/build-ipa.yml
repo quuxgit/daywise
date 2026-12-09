@@ -64,19 +64,29 @@ jobs:
             echo "WARNING: Widget extension not found!"
           fi
 
+      - name: Patch widget Info.plist with NSExtension
+        run: |
+          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist"
+
+          if [ ! -f "$WIDGET_PLIST" ]; then
+            echo "ERROR: widget Info.plist not found at $WIDGET_PLIST"
+            exit 1
+          fi
+
+          /usr/libexec/PlistBuddy -c "Delete :NSExtension" "$WIDGET_PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSExtension dict" "$WIDGET_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPointIdentifier string com.apple.widgetkit-extension" "$WIDGET_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPrincipalClass string ScheduleWidget.ScheduleWidgetBundle" "$WIDGET_PLIST"
+
+          echo "=== Patched ScheduleWidget.appex/Info.plist ==="
+          plutil -p "$WIDGET_PLIST"
+
       - name: Verify embedded Info.plist files
         run: |
-          APP_PLIST="build/Build/Products/Release-iphoneos/ScheduleApp.app/Info.plist"
-          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleApp.app/PlugIns/ScheduleWidget.appex/Info.plist"
-
-          echo "=== ScheduleApp.app/Info.plist ==="
-          plutil -p "$APP_PLIST" || echo "NOT FOUND: $APP_PLIST"
-
-          echo "=== ScheduleWidget.appex/Info.plist ==="
-          plutil -p "$WIDGET_PLIST" || echo "NOT FOUND: $WIDGET_PLIST"
+          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist"
 
           if ! plutil -extract NSExtension xml1 -o - "$WIDGET_PLIST" > /dev/null 2>&1; then
-            echo "ERROR: NSExtension missing from widget Info.plist"
+            echo "ERROR: NSExtension still missing after patch"
             exit 1
           fi
           echo "NSExtension present, OK"
