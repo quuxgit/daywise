@@ -8,13 +8,14 @@ struct ScheduleWidgetEntryView: View {
   var body: some View {
     if let occurrence = entry.occurrence, let category = entry.category {
       VStack(alignment: .leading, spacing: 8) {
-        clockRow
-        
-        Divider()
+        if entry.settings.showClock {
+          clockRow
+          Divider()
+        }
         
         eventInfo(occurrence: occurrence, category: category)
         
-        if isEventActive(occurrence) {
+        if entry.settings.showProgressBar && isEventActive(occurrence) {
           progressBar(occurrence: occurrence, category: category)
         }
         
@@ -25,8 +26,10 @@ struct ScheduleWidgetEntryView: View {
       .padding()
     } else {
       VStack {
-        clockRow
-        Spacer()
+        if entry.settings.showClock {
+          clockRow
+          Spacer()
+        }
         Image(systemName: "calendar")
           .font(.title2)
           .foregroundColor(.secondary)
@@ -45,9 +48,11 @@ struct ScheduleWidgetEntryView: View {
         Text(currentTime)
           .font(.title2)
           .fontWeight(.semibold)
-        Text(currentWeekday)
-          .font(.caption)
-          .foregroundColor(.secondary)
+        if entry.settings.showWeekday {
+          Text(currentWeekday)
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
       }
       Spacer()
     }
@@ -170,19 +175,23 @@ struct MediumScheduleWidgetView: View {
   
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(currentTime)
-            .font(.title)
-            .fontWeight(.bold)
-          Text(currentDate)
-            .font(.caption)
-            .foregroundColor(.secondary)
+      if entry.settings.showClock {
+        HStack {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(currentTime)
+              .font(.title)
+              .fontWeight(.bold)
+            if entry.settings.showWeekday {
+              Text(currentDate)
+                .font(.caption)
+                .foregroundColor(.secondary)
+            }
+          }
+          Spacer()
         }
-        Spacer()
+        
+        Divider()
       }
-      
-      Divider()
       
       if entry.upcomingOccurrences.isEmpty {
         Spacer()
@@ -225,7 +234,7 @@ struct MediumScheduleWidgetView: View {
                 
                 Spacer()
                 
-                if isEventSoon(occurrence) {
+                if entry.settings.showNextEvent && isEventSoon(occurrence) {
                   Text("Soon")
                     .font(.caption2)
                     .foregroundColor(.white)

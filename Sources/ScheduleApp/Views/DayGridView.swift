@@ -16,11 +16,12 @@ struct DayGridView: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 16) {
-        if let currentEvent = currentEvent {
+        if store.settings.showCurrentEventCard, let currentEvent = currentEvent {
           CurrentEventView(
             occurrence: currentEvent,
             category: store.category(for: currentEvent.categoryId),
-            now: Date()
+            now: Date(),
+            showProgressBar: store.settings.showProgressBar
           )
         }
         

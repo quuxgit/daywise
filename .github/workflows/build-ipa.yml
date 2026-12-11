@@ -25,7 +25,7 @@ jobs:
           git fetch --tags
           LATEST_TAG=$(git tag -l "v*" | sort -V | tail -n1)
           if [ -z "$LATEST_TAG" ]; then
-            NEW_VERSION="v1.0.0"
+            NEW_VERSION="v1.0.5"
           else
             VERSION=${LATEST_TAG#v}
             IFS='.' read -ra PARTS <<< "$VERSION"
@@ -37,6 +37,11 @@ jobs:
           fi
           echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
           echo "New version: $NEW_VERSION"
+
+      - name: Update version in Info.plist
+        run: |
+          chmod +x Scripts/update-version.sh
+          Scripts/update-version.sh
 
       - name: Install XcodeGen and ldid
         run: |

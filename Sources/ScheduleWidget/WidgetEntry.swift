@@ -8,6 +8,7 @@ struct ScheduleEntry: TimelineEntry {
   let upcomingOccurrences: [EventOccurrence]
   let categoriesMap: [UUID: Category]
   let family: WidgetFamily
+  let settings: AppSettings
   
   init(
     date: Date,
@@ -15,7 +16,8 @@ struct ScheduleEntry: TimelineEntry {
     category: Category? = nil,
     upcomingOccurrences: [EventOccurrence] = [],
     categoriesMap: [UUID: Category] = [:],
-    family: WidgetFamily = .systemSmall
+    family: WidgetFamily = .systemSmall,
+    settings: AppSettings = .default
   ) {
     self.date = date
     self.occurrence = occurrence
@@ -23,5 +25,6 @@ struct ScheduleEntry: TimelineEntry {
     self.upcomingOccurrences = upcomingOccurrences
     self.categoriesMap = categoriesMap
     self.family = family
+    self.settings = settings
   }
 }

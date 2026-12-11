@@ -4,12 +4,13 @@ struct CurrentEventView: View {
   let occurrence: EventOccurrence
   let category: Category?
   let now: Date
+  let showProgressBar: Bool
   
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       headerRow
       
-      if isEventActive {
+      if showProgressBar && isEventActive {
         progressBar
       }
       

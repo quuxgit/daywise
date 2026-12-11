@@ -20,9 +20,10 @@ struct ScheduleTimelineProvider: TimelineProvider {
   
   private func createEntry(for date: Date, family: WidgetFamily) -> ScheduleEntry {
     let store = EventStore()
+    let settings = store.settings
     
     guard let nextOccurrence = store.currentOrNextOccurrence() else {
-      return ScheduleEntry(date: date, family: family)
+      return ScheduleEntry(date: date, family: family, settings: settings)
     }
     
     let category = store.category(for: nextOccurrence.categoryId)
@@ -34,7 +35,8 @@ struct ScheduleTimelineProvider: TimelineProvider {
           date: date,
           occurrence: nextOccurrence,
           category: category,
-          family: family
+          family: family,
+          settings: settings
         )
       }
       
@@ -51,7 +53,8 @@ struct ScheduleTimelineProvider: TimelineProvider {
         category: category,
         upcomingOccurrences: Array(upcoming.prefix(3)),
         categoriesMap: categoriesMap,
-        family: family
+        family: family,
+        settings: settings
       )
     }
     
@@ -59,7 +62,8 @@ struct ScheduleTimelineProvider: TimelineProvider {
       date: date,
       occurrence: nextOccurrence,
       category: category,
-      family: family
+      family: family,
+      settings: settings
     )
   }
 }

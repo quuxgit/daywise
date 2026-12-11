@@ -7,6 +7,7 @@ struct SettingsView: View {
   var body: some View {
     Form {
       generalSection
+      displayOptionsSection
       scheduleDisplaySection
       categoriesSection
       aboutSection
@@ -70,6 +71,53 @@ struct SettingsView: View {
           Text(String(format: "%02d:00", hour)).tag(hour)
         }
       }
+    }
+  }
+  
+  private var displayOptionsSection: some View {
+    Section(header: Text("Display Options")) {
+      Toggle("Show Current Event Card", isOn: Binding(
+        get: { store.settings.showCurrentEventCard },
+        set: { newValue in
+          store.settings.showCurrentEventCard = newValue
+          store.saveSettings()
+        }
+      ))
+      
+      if store.settings.showCurrentEventCard {
+        Toggle("Show Progress Bar", isOn: Binding(
+          get: { store.settings.showProgressBar },
+          set: { newValue in
+            store.settings.showProgressBar = newValue
+            store.saveSettings()
+          }
+        ))
+        .padding(.leading)
+      }
+      
+      Toggle("Show Clock in Widget", isOn: Binding(
+        get: { store.settings.showClock },
+        set: { newValue in
+          store.settings.showClock = newValue
+          store.saveSettings()
+        }
+      ))
+      
+      Toggle("Show Weekday in Widget", isOn: Binding(
+        get: { store.settings.showWeekday },
+        set: { newValue in
+          store.settings.showWeekday = newValue
+          store.saveSettings()
+        }
+      ))
+      
+      Toggle("Show Next Event Badge", isOn: Binding(
+        get: { store.settings.showNextEvent },
+        set: { newValue in
+          store.settings.showNextEvent = newValue
+          store.saveSettings()
+        }
+      ))
     }
   }
   
