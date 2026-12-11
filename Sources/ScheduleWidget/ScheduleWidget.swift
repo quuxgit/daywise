@@ -3,52 +3,159 @@ import SwiftUI
 
 struct ScheduleWidgetEntryView: View {
   var entry: ScheduleEntry
+  @Environment(\.widgetFamily) var family
   
   var body: some View {
     if let occurrence = entry.occurrence, let category = entry.category {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 6) {
-          Image(systemName: category.icon)
-            .font(.caption)
-            .foregroundColor(Color(hex: category.colorHex))
-          
-          Text(occurrence.title)
-            .font(.headline)
-            .lineLimit(1)
-        }
+      VStack(alignment: .leading, spacing: 8) {
+        clockRow
         
-        Text(timeString(for: occurrence.occurrenceDate))
-          .font(.subheadline)
-          .foregroundColor(.secondary)
+        Divider()
         
-        if let location = occurrence.location {
-          Text(location)
-            .font(.caption2)
-            .foregroundColor(.secondary)
-            .lineLimit(1)
+        eventInfo(occurrence: occurrence, category: category)
+        
+        if isEventActive(occurrence) {
+          progressBar(occurrence: occurrence, category: category)
         }
         
         Spacer()
         
-        Text(category.name)
-          .font(.caption2)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 4)
-          .background(Color(hex: category.colorHex).opacity(0.2))
-          .cornerRadius(4)
+        categoryBadge(category: category)
       }
       .padding()
     } else {
       VStack {
+        clockRow
+        Spacer()
         Image(systemName: "calendar")
           .font(.title2)
           .foregroundColor(.secondary)
         Text("No upcoming events")
           .font(.caption)
           .foregroundColor(.secondary)
+        Spacer()
       }
       .padding()
     }
+  }
+  
+  private var clockRow: some View {
+    HStack {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(currentTime)
+          .font(.title2)
+          .fontWeight(.semibold)
+        Text(currentWeekday)
+          .font(.caption)
+          .foregroundColor(.secondary)
+      }
+      Spacer()
+    }
+  }
+  
+  private func eventInfo(occurrence: EventOccurrence, category: Category) -> some View {
+    HStack(spacing: 6) {
+      Image(systemName: category.icon)
+        .font(.caption)
+        .foregroundColor(Color(hex: category.colorHex))
+      
+      VStack(alignment: .leading, spacing: 2) {
+        Text(occurrence.title)
+          .font(.headline)
+          .lineLimit(1)
+        
+        Text(eventTimeRange(occurrence))
+          .font(.caption)
+          .foregroundColor(.secondary)
+        
+        if let location = occurrence.location, !location.isEmpty {
+          Text(location)
+            .font(.caption2)
+            .foregroundColor(.secondary)
+            .lineLimit(1)
+        }
+      }
+      
+      Spacer()
+    }
+  }
+  
+  private func progressBar(occurrence: EventOccurrence, category: Category) -> some View {
+    let progress = calculateProgress(occurrence)
+    
+    return VStack(alignment: .leading, spacing: 4) {
+      HStack {
+        Text("In progress")
+          .font(.caption2)
+          .foregroundColor(.secondary)
+        Spacer()
+        Text(timeRemaining(occurrence))
+          .font(.caption2)
+          .foregroundColor(.secondary)
+      }
+      
+      GeometryReader { geometry in
+        ZStack(alignment: .leading) {
+          Rectangle()
+            .fill(Color.gray.opacity(0.2))
+            .frame(height: 4)
+            .cornerRadius(2)
+          
+          Rectangle()
+            .fill(Color(hex: category.colorHex))
+            .frame(width: geometry.size.width * CGFloat(progress), height: 4)
+            .cornerRadius(2)
+        }
+      }
+      .frame(height: 4)
+    }
+  }
+  
+  private func categoryBadge(category: Category) -> some View {
+    Text(category.name)
+      .font(.caption2)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(Color(hex: category.colorHex).opacity(0.2))
+      .cornerRadius(4)
+  }
+  
+  private var currentTime: String {
+    let formatter = DateFormatter()
+    formatter.timeStyle = .short
+    return formatter.string(from: entry.date)
+  }
+  
+  private var currentWeekday: String {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "EEEE, MMM d"
+    return formatter.string(from: entry.date)
+  }
+  
+  private func eventTimeRange(_ occurrence: EventOccurrence) -> String {
+    let formatter = DateFormatter()
+    formatter.timeStyle = .short
+    let start = formatter.string(from: occurrence.occurrenceDate)
+    let end = formatter.string(from: occurrence.endDate)
+    return "\(start) - \(end)"
+  }
+  
+  private func isEventActive(_ occurrence: EventOccurrence) -> Bool {
+    entry.date >= occurrence.occurrenceDate && entry.date <= occurrence.endDate
+  }
+  
+  private func calculateProgress(_ occurrence: EventOccurrence) -> Double {
+    guard isEventActive(occurrence) else { return 0 }
+    
+    let total = occurrence.endDate.timeIntervalSince(occurrence.occurrenceDate)
+    let elapsed = entry.date.timeIntervalSince(occurrence.occurrenceDate)
+    
+    return min(max(elapsed / total, 0), 1)
+  }
+  
+  private func timeRemaining(_ occurrence: EventOccurrence) -> String {
+    let remaining = Int(occurrence.endDate.timeIntervalSince(entry.date) / 60)
+    return "\(remaining)m left"
   }
   
   private func timeString(for date: Date) -> String {
@@ -62,36 +169,72 @@ struct MediumScheduleWidgetView: View {
   var entry: ScheduleEntry
   
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("Upcoming")
-        .font(.caption)
-        .foregroundColor(.secondary)
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(currentTime)
+            .font(.title)
+            .fontWeight(.bold)
+          Text(currentDate)
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
+        Spacer()
+      }
+      
+      Divider()
       
       if entry.upcomingOccurrences.isEmpty {
         Spacer()
-        Text("No upcoming events")
-          .font(.subheadline)
-          .foregroundColor(.secondary)
+        HStack {
+          Spacer()
+          VStack {
+            Image(systemName: "checkmark.circle")
+              .font(.title2)
+              .foregroundColor(.green)
+            Text("All clear")
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+          }
+          Spacer()
+        }
         Spacer()
       } else {
-        ForEach(Array(entry.upcomingOccurrences.prefix(3))) { occurrence in
-          if let category = entry.categoriesMap[occurrence.categoryId] {
-            HStack(spacing: 8) {
-              Image(systemName: category.icon)
-                .font(.caption)
-                .foregroundColor(Color(hex: category.colorHex))
-              
-              VStack(alignment: .leading, spacing: 2) {
-                Text(occurrence.title)
+        VStack(alignment: .leading, spacing: 6) {
+          Text("Next Events")
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .textCase(.uppercase)
+          
+          ForEach(Array(entry.upcomingOccurrences.prefix(3))) { occurrence in
+            if let category = entry.categoriesMap[occurrence.categoryId] {
+              HStack(spacing: 8) {
+                Image(systemName: category.icon)
                   .font(.caption)
-                  .fontWeight(.semibold)
-                  .lineLimit(1)
-                Text(timeString(for: occurrence.occurrenceDate))
-                  .font(.caption2)
-                  .foregroundColor(.secondary)
+                  .foregroundColor(Color(hex: category.colorHex))
+                
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(occurrence.title)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                  Text(timeString(for: occurrence.occurrenceDate))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                }
+                
+                Spacer()
+                
+                if isEventSoon(occurrence) {
+                  Text("Soon")
+                    .font(.caption2)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.orange)
+                    .cornerRadius(4)
+                }
               }
-              
-              Spacer()
             }
           }
         }
@@ -99,6 +242,23 @@ struct MediumScheduleWidgetView: View {
       }
     }
     .padding()
+  }
+  
+  private var currentTime: String {
+    let formatter = DateFormatter()
+    formatter.timeStyle = .short
+    return formatter.string(from: entry.date)
+  }
+  
+  private var currentDate: String {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "EEEE, MMMM d"
+    return formatter.string(from: entry.date)
+  }
+  
+  private func isEventSoon(_ occurrence: EventOccurrence) -> Bool {
+    let timeUntil = occurrence.occurrenceDate.timeIntervalSince(entry.date)
+    return timeUntil > 0 && timeUntil <= 900
   }
   
   private func timeString(for date: Date) -> String {

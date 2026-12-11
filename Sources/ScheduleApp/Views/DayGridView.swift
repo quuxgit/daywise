@@ -15,14 +15,31 @@ struct DayGridView: View {
   
   var body: some View {
     ScrollView {
-      ZStack(alignment: .topLeading) {
-        timeGrid
-        eventBlocks
+      VStack(spacing: 16) {
+        if let currentEvent = currentEvent {
+          CurrentEventView(
+            occurrence: currentEvent,
+            category: store.category(for: currentEvent.categoryId),
+            now: Date()
+          )
+        }
+        
+        ZStack(alignment: .topLeading) {
+          timeGrid
+          eventBlocks
+        }
       }
       .padding(.horizontal)
     }
     .sheet(item: $selectedOccurrence) { occurrence in
       EventDetailView(occurrence: occurrence)
+    }
+  }
+  
+  private var currentEvent: EventOccurrence? {
+    let now = Date()
+    return occurrences.first { occurrence in
+      now >= occurrence.occurrenceDate && now <= occurrence.endDate
     }
   }
   

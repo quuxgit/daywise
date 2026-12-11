@@ -95,16 +95,41 @@ struct SettingsView: View {
       HStack {
         Text("Version")
         Spacer()
-        Text("2.0")
+        Text(appVersion)
           .foregroundColor(.secondary)
       }
       
       HStack {
-        Text("App")
+        Text("Build")
         Spacer()
-        Text("Daywise")
+        Text(buildNumber)
           .foregroundColor(.secondary)
       }
+      
+      HStack {
+        Text("Author")
+        Spacer()
+        Text("quuxgit")
+          .foregroundColor(.secondary)
+      }
+      
+      Link(destination: URL(string: "https://github.com/quuxgit/daywise")!) {
+        HStack {
+          Text("GitHub Repository")
+          Spacer()
+          Image(systemName: "arrow.up.right.square")
+            .font(.caption)
+            .foregroundColor(.blue)
+        }
+      }
     }
+  }
+  
+  private var appVersion: String {
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
+  }
+  
+  private var buildNumber: String {
+    Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
   }
 }
