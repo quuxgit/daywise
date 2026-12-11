@@ -7,8 +7,8 @@ struct ListScheduleView: View {
   
   private var occurrences: [EventOccurrence] {
     let calendar = Calendar.current
-    guard let start = calendar.startOfDay(for: date),
-          let end = calendar.date(byAdding: .day, value: 7, to: start) else {
+    let start = calendar.startOfDay(for: date)
+    guard let end = calendar.date(byAdding: .day, value: 7, to: start) else {
       return []
     }
     return store.occurrences(in: DateInterval(start: start, end: end))
