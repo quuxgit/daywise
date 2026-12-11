@@ -68,7 +68,7 @@ final class RecurrenceService {
       if daysOfWeek.contains(isoWeekday) {
         let weeksSinceAnchor = calendar.dateComponents([.weekOfYear], from: anchorDate, to: currentDate).weekOfYear ?? 0
         
-        if weeksSinceAnchor % 2 == 0 {
+        if ((weeksSinceAnchor % 2) + 2) % 2 == 0 {
           var dateComponents = calendar.dateComponents([.year, .month, .day], from: currentDate)
           dateComponents.hour = startComponents.hour
           dateComponents.minute = startComponents.minute

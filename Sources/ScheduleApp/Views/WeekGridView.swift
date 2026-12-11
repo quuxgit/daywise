@@ -16,19 +16,21 @@ struct WeekGridView: View {
   }
   
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        weekHeader
-        
-        ZStack(alignment: .topLeading) {
-          timeGridBackground
-          weekEventBlocks
+    GeometryReader { geometry in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          weekHeader
+          
+          ZStack(alignment: .topLeading) {
+            timeGridBackground(containerWidth: geometry.size.width)
+            weekEventBlocks(containerWidth: geometry.size.width)
+          }
         }
+        .padding(.horizontal)
       }
-      .padding(.horizontal)
-    }
-    .sheet(item: $selectedOccurrence) { occurrence in
-      EventDetailView(occurrence: occurrence)
+      .sheet(item: $selectedOccurrence) { occurrence in
+        EventDetailView(occurrence: occurrence)
+      }
     }
   }
   
@@ -52,7 +54,7 @@ struct WeekGridView: View {
     .padding(.bottom, 8)
   }
   
-  private var timeGridBackground: some View {
+  private func timeGridBackground(containerWidth: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(hours, id: \.self) { hour in
         HStack(spacing: 0) {
@@ -78,24 +80,24 @@ struct WeekGridView: View {
     }
   }
   
-  private var weekEventBlocks: some View {
+  private func weekEventBlocks(containerWidth: CGFloat) -> some View {
     ForEach(Array(weekDates.enumerated()), id: \.offset) { dayIndex, date in
       let dayOccurrences = store.occurrencesForDay(date)
+      let layoutInfos = OverlapLayoutService.layoutOccurrences(dayOccurrences)
       
-      ForEach(dayOccurrences) { occurrence in
-        if let category = store.category(for: occurrence.categoryId),
-           let position = calculatePosition(for: occurrence) {
+      ForEach(layoutInfos, id: \.occurrence.id) { layoutInfo in
+        if let category = store.category(for: layoutInfo.occurrence.categoryId),
+           let position = calculatePosition(for: layoutInfo.occurrence) {
           
-          let columnWidth = (UIScreen.main.bounds.width - 50 - 32) / 7
+          let columnWidth = (containerWidth - 50 - 32) / 7
+          let slotWidth = columnWidth / CGFloat(layoutInfo.columnCount)
+          let xOffset = 50 + CGFloat(dayIndex) * columnWidth + CGFloat(layoutInfo.slotIndex) * slotWidth + 2
           
-          EventBlockView(occurrence: occurrence, category: category)
-            .frame(width: columnWidth - 4, height: position.height)
-            .offset(
-              x: 50 + CGFloat(dayIndex) * columnWidth + 2,
-              y: position.y
-            )
+          EventBlockView(occurrence: layoutInfo.occurrence, category: category)
+            .frame(width: slotWidth - 4, height: position.height)
+            .offset(x: xOffset, y: position.y)
             .onTapGesture {
-              selectedOccurrence = occurrence
+              selectedOccurrence = layoutInfo.occurrence
             }
         }
       }
