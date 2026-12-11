@@ -44,6 +44,7 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.daywise.Daywise.DaywiseWidget
       GENERATE_INFOPLIST_FILE: NO
       INFOPLIST_FILE: Sources/ScheduleWidget/Info.plist
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET_EXTENSION
     info:
       path: Sources/ScheduleWidget/Info.plist
 

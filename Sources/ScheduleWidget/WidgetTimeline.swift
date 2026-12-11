@@ -19,7 +19,7 @@ struct ScheduleTimelineProvider: TimelineProvider {
   }
   
   private func createEntry(for date: Date, family: WidgetFamily) -> ScheduleEntry {
-    let store = EventStore(notificationScheduler: nil)
+    let store = EventStore()
     
     guard let nextOccurrence = store.currentOrNextOccurrence() else {
       return ScheduleEntry(date: date, family: family)

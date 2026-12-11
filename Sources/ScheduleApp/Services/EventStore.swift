@@ -7,8 +7,11 @@ final class EventStore: ObservableObject {
   @Published var settings: AppSettings = .default
   
   private let recurrenceService: RecurrenceService
+  #if !WIDGET_EXTENSION
   private let notificationScheduler: NotificationScheduler?
+  #endif
   
+  #if !WIDGET_EXTENSION
   init(
     recurrenceService: RecurrenceService = RecurrenceService(),
     notificationScheduler: NotificationScheduler? = NotificationScheduler()
@@ -17,6 +20,12 @@ final class EventStore: ObservableObject {
     self.notificationScheduler = notificationScheduler
     load()
   }
+  #else
+  init(recurrenceService: RecurrenceService = RecurrenceService()) {
+    self.recurrenceService = recurrenceService
+    load()
+  }
+  #endif
   
   func load() {
     if let eventsData = AppGroup.userDefaults.data(forKey: AppGroup.eventsKey) {
@@ -58,26 +67,34 @@ final class EventStore: ObservableObject {
   func add(_ event: Event) {
     events.append(event)
     save()
+    #if !WIDGET_EXTENSION
     Task {
       await notificationScheduler?.scheduleNotifications(for: event)
     }
+    #endif
   }
   
   func update(_ event: Event) {
     guard let index = events.firstIndex(where: { $0.id == event.id }) else { return }
+    #if !WIDGET_EXTENSION
     let oldEvent = events[index]
+    #endif
     events[index] = event
     save()
+    #if !WIDGET_EXTENSION
     Task {
       notificationScheduler?.cancelNotifications(for: oldEvent)
       await notificationScheduler?.scheduleNotifications(for: event)
     }
+    #endif
   }
   
   func delete(_ event: Event) {
     events.removeAll { $0.id == event.id }
     save()
+    #if !WIDGET_EXTENSION
     notificationScheduler?.cancelNotifications(for: event)
+    #endif
   }
   
   func cancelOccurrence(eventId: UUID, on occurrenceDate: Date) {
@@ -86,9 +103,12 @@ final class EventStore: ObservableObject {
     event.recurrence.exceptionDates.insert(occurrenceDate)
     events[index] = event
     save()
+    #if !WIDGET_EXTENSION
     notificationScheduler?.cancelNotification(for: eventId, on: occurrenceDate)
+    #endif
   }
   
+  #if !WIDGET_EXTENSION
   func requestNotificationPermission() async throws {
     guard let scheduler = notificationScheduler else { return }
     try await scheduler.requestAuthorization()
@@ -98,6 +118,7 @@ final class EventStore: ObservableObject {
     guard let scheduler = notificationScheduler else { return }
     await scheduler.rescheduleAll(events: events)
   }
+  #endif
   
   func addCategory(_ category: Category) {
     categories.append(category)
