@@ -19,7 +19,7 @@ struct ScheduleTimelineProvider: TimelineProvider {
   }
   
   private func createEntry(for date: Date, family: WidgetFamily) -> ScheduleEntry {
-    let store = EventStore()
+    let store = EventStore(notificationScheduler: nil)
     
     guard let nextOccurrence = store.currentOrNextOccurrence() else {
       return ScheduleEntry(date: date, family: family)
@@ -41,7 +41,7 @@ struct ScheduleTimelineProvider: TimelineProvider {
       let range = DateInterval(start: date, end: endOfWeek)
       let upcoming = store.occurrences(in: range).filter { $0.occurrenceDate >= date }
       
-      let categoriesMap = Dictionary(
+      let categoriesMap: [UUID: Category] = Dictionary(
         uniqueKeysWithValues: store.categories.map { ($0.id, $0) }
       )
       

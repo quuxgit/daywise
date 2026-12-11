@@ -7,11 +7,11 @@ final class EventStore: ObservableObject {
   @Published var settings: AppSettings = .default
   
   private let recurrenceService: RecurrenceService
-  private let notificationScheduler: NotificationScheduler
+  private let notificationScheduler: NotificationScheduler?
   
   init(
     recurrenceService: RecurrenceService = RecurrenceService(),
-    notificationScheduler: NotificationScheduler = NotificationScheduler()
+    notificationScheduler: NotificationScheduler? = NotificationScheduler()
   ) {
     self.recurrenceService = recurrenceService
     self.notificationScheduler = notificationScheduler
@@ -59,7 +59,7 @@ final class EventStore: ObservableObject {
     events.append(event)
     save()
     Task {
-      await notificationScheduler.scheduleNotifications(for: event)
+      await notificationScheduler?.scheduleNotifications(for: event)
     }
   }
   
@@ -69,15 +69,15 @@ final class EventStore: ObservableObject {
     events[index] = event
     save()
     Task {
-      notificationScheduler.cancelNotifications(for: oldEvent)
-      await notificationScheduler.scheduleNotifications(for: event)
+      notificationScheduler?.cancelNotifications(for: oldEvent)
+      await notificationScheduler?.scheduleNotifications(for: event)
     }
   }
   
   func delete(_ event: Event) {
     events.removeAll { $0.id == event.id }
     save()
-    notificationScheduler.cancelNotifications(for: event)
+    notificationScheduler?.cancelNotifications(for: event)
   }
   
   func cancelOccurrence(eventId: UUID, on occurrenceDate: Date) {
@@ -86,15 +86,17 @@ final class EventStore: ObservableObject {
     event.recurrence.exceptionDates.insert(occurrenceDate)
     events[index] = event
     save()
-    notificationScheduler.cancelNotification(for: eventId, on: occurrenceDate)
+    notificationScheduler?.cancelNotification(for: eventId, on: occurrenceDate)
   }
   
   func requestNotificationPermission() async throws {
-    try await notificationScheduler.requestAuthorization()
+    guard let scheduler = notificationScheduler else { return }
+    try await scheduler.requestAuthorization()
   }
   
   func rescheduleAllNotifications() async {
-    await notificationScheduler.rescheduleAll(events: events)
+    guard let scheduler = notificationScheduler else { return }
+    await scheduler.rescheduleAll(events: events)
   }
   
   func addCategory(_ category: Category) {
