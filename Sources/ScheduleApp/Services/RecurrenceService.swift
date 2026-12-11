@@ -28,8 +28,6 @@ final class RecurrenceService {
     var occurrences: [EventOccurrence] = []
     let startComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: event.startDate)
     
-    guard let eventTime = calendar.date(from: startComponents) else { return [] }
-    
     var currentDate = dateRange.start
     let endDate = min(dateRange.end, event.recurrence.endDate ?? dateRange.end)
     

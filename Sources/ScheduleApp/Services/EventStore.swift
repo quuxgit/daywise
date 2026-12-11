@@ -98,8 +98,8 @@ final class EventStore: ObservableObject {
   
   func occurrencesForDay(_ date: Date) -> [EventOccurrence] {
     let calendar = Calendar.current
-    guard let start = calendar.startOfDay(for: date),
-          let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+    let start = calendar.startOfDay(for: date)
+    guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
       return []
     }
     let range = DateInterval(start: start, end: end)
@@ -110,8 +110,8 @@ final class EventStore: ObservableObject {
     let now = Date()
     let calendar = Calendar.current
     
-    guard let startOfDay = calendar.startOfDay(for: now),
-          let endOfWeek = calendar.date(byAdding: .day, value: 7, to: now) else {
+    let startOfDay = calendar.startOfDay(for: now)
+    guard let endOfWeek = calendar.date(byAdding: .day, value: 7, to: now) else {
       return nil
     }
     
