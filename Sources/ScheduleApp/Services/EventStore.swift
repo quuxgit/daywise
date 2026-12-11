@@ -7,9 +7,14 @@ final class EventStore: ObservableObject {
   @Published var settings: AppSettings = .default
   
   private let recurrenceService: RecurrenceService
+  private let notificationScheduler: NotificationScheduler
   
-  init(recurrenceService: RecurrenceService = RecurrenceService()) {
+  init(
+    recurrenceService: RecurrenceService = RecurrenceService(),
+    notificationScheduler: NotificationScheduler = NotificationScheduler()
+  ) {
     self.recurrenceService = recurrenceService
+    self.notificationScheduler = notificationScheduler
     load()
   }
   
@@ -53,17 +58,43 @@ final class EventStore: ObservableObject {
   func add(_ event: Event) {
     events.append(event)
     save()
+    Task {
+      await notificationScheduler.scheduleNotifications(for: event)
+    }
   }
   
   func update(_ event: Event) {
     guard let index = events.firstIndex(where: { $0.id == event.id }) else { return }
+    let oldEvent = events[index]
     events[index] = event
     save()
+    Task {
+      notificationScheduler.cancelNotifications(for: oldEvent)
+      await notificationScheduler.scheduleNotifications(for: event)
+    }
   }
   
   func delete(_ event: Event) {
     events.removeAll { $0.id == event.id }
     save()
+    notificationScheduler.cancelNotifications(for: event)
+  }
+  
+  func cancelOccurrence(eventId: UUID, on occurrenceDate: Date) {
+    guard let index = events.firstIndex(where: { $0.id == eventId }) else { return }
+    var event = events[index]
+    event.recurrence.exceptionDates.insert(occurrenceDate)
+    events[index] = event
+    save()
+    notificationScheduler.cancelNotification(for: eventId, on: occurrenceDate)
+  }
+  
+  func requestNotificationPermission() async throws {
+    try await notificationScheduler.requestAuthorization()
+  }
+  
+  func rescheduleAllNotifications() async {
+    await notificationScheduler.rescheduleAll(events: events)
   }
   
   func addCategory(_ category: Category) {

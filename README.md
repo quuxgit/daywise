@@ -8,6 +8,7 @@ Native iOS schedule planner for work, study, training, and personal tasks. Featu
 - Day, week, and list views with visual time grid
 - Recurring events (weekly, biweekly) with custom day selection
 - Event exceptions and end dates
+- Local notifications with customizable reminder offset
 - Custom categories with colors and icons
 - Configurable schedule display range
 - Home screen widget showing upcoming events
@@ -41,16 +42,18 @@ Build via `xcodebuild` or Xcode. GitHub Actions workflow included for automated 
 ```
 Sources/
 ├── ScheduleApp/
-│   ├── DaywiseApp.swift           # App entry point
+│   ├── ScheduleApp.swift          # App entry point
 │   ├── AppGroup.swift             # Shared UserDefaults container
 │   ├── Models/
-│   │   ├── Event.swift            # Event data model with recurrence
+│   │   ├── Event.swift            # Event data model with RecurrenceRule
 │   │   ├── Category.swift         # User-defined categories
-│   │   ├── AppSettings.swift      # User preferences
-│   │   └── Recurrence.swift       # Recurrence rule types
+│   │   ├── EventOccurrence.swift  # Occurrence instance
+│   │   └── AppSettings.swift      # User preferences
 │   ├── Services/
 │   │   ├── EventStore.swift       # Data persistence and CRUD
-│   │   └── RecurrenceService.swift # Recurrence expansion logic
+│   │   ├── RecurrenceService.swift # Recurrence expansion logic
+│   │   ├── NotificationScheduler.swift # Local notification scheduling
+│   │   └── OverlapLayoutService.swift # Event overlap layout calculations
 │   ├── Views/
 │   │   ├── ScheduleView.swift     # Main view with mode switcher
 │   │   ├── DayGridView.swift      # Single day time grid
@@ -62,10 +65,13 @@ Sources/
 │   │   └── CategoryManagerView.swift # Category CRUD
 │   └── Extensions/
 │       └── Color+Hex.swift        # Hex color support
-└── ScheduleWidget/
-    ├── ScheduleWidget.swift       # Widget views
-    ├── WidgetEntry.swift          # Timeline entry model
-    └── WidgetTimeline.swift       # Timeline provider
+├── ScheduleWidget/
+│   ├── ScheduleWidget.swift       # Widget views
+│   ├── WidgetEntry.swift          # Timeline entry model
+│   └── WidgetTimeline.swift       # Timeline provider
+└── Tests/
+    └── DaywiseTests/
+        └── RecurrenceServiceTests.swift # Recurrence tests
 ```
 
 ## Data Model

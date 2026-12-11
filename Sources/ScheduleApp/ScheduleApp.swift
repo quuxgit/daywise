@@ -9,6 +9,9 @@ struct DaywiseApp: App {
       ScheduleView()
         .environmentObject(store)
         .preferredColorScheme(colorScheme)
+        .task {
+          await initializeNotifications()
+        }
     }
   }
   
@@ -21,5 +24,14 @@ struct DaywiseApp: App {
     case .dark:
       return .dark
     }
+  }
+  
+  private func initializeNotifications() async {
+    let hasEventsWithReminders = store.events.contains { $0.reminderOffsetMinutes != nil }
+    
+    guard hasEventsWithReminders else { return }
+    
+    try? await store.requestNotificationPermission()
+    await store.rescheduleAllNotifications()
   }
 }
