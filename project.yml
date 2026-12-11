@@ -1,6 +1,6 @@
-name: ScheduleApp
+name: Daywise
 options:
-  bundleIdPrefix: com.scheduleapp
+  bundleIdPrefix: com.daywise
   developmentLanguage: en
   usesTabs: false
   indentationWidth: 2
@@ -10,34 +10,35 @@ options:
 packages: {}
 
 targets:
-  ScheduleApp:
+  Daywise:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
     sources:
       - path: Sources/ScheduleApp
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.scheduleapp.ScheduleApp
+      PRODUCT_BUNDLE_IDENTIFIER: com.daywise.Daywise
       GENERATE_INFOPLIST_FILE: NO
       INFOPLIST_FILE: Sources/ScheduleApp/Info.plist
     info:
       path: Sources/ScheduleApp/Info.plist
     dependencies:
-      - target: ScheduleWidget
+      - target: DaywiseWidget
         embed: true
         codeSign: false
 
-  ScheduleWidget:
+  DaywiseWidget:
     type: app-extension
     platform: iOS
     deploymentTarget: "17.0"
     sources:
       - path: Sources/ScheduleWidget
       - path: Sources/ScheduleApp/AppGroup.swift
-      - path: Sources/ScheduleApp/Event.swift
-      - path: Sources/ScheduleApp/EventStore.swift
+      - path: Sources/ScheduleApp/Models
+      - path: Sources/ScheduleApp/Services
+      - path: Sources/ScheduleApp/Extensions
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.scheduleapp.ScheduleApp.ScheduleWidget
+      PRODUCT_BUNDLE_IDENTIFIER: com.daywise.Daywise.DaywiseWidget
       GENERATE_INFOPLIST_FILE: NO
       INFOPLIST_FILE: Sources/ScheduleWidget/Info.plist
     info:
@@ -50,18 +51,18 @@ configs:
     base: Release
 
 schemes:
-  ScheduleApp:
+  Daywise:
     build:
       targets:
-        ScheduleApp: all
-        ScheduleWidget: all
+        Daywise: all
+        DaywiseWidget: all
     run:
       config: Debug
 
-  ScheduleWidget:
+  DaywiseWidget:
     build:
       targets:
-        ScheduleWidget: all
+        DaywiseWidget: all
     run:
       config: Debug
 

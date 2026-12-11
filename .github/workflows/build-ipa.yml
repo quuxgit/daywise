@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   build:
+    name: Build IPA
     runs-on: macos-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,7 +50,7 @@ jobs:
       - name: Build app (no signing)
         run: |
           xcodebuild build \
-            -scheme ScheduleApp \
+            -scheme Daywise \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
@@ -57,16 +60,16 @@ jobs:
           
           echo "Checking build output..."
           ls -la build/Build/Products/Release-iphoneos/
-          if [ -d "build/Build/Products/Release-iphoneos/ScheduleWidget.appex" ]; then
+          if [ -d "build/Build/Products/Release-iphoneos/DaywiseWidget.appex" ]; then
             echo "Widget extension found"
-            ls -la build/Build/Products/Release-iphoneos/ScheduleWidget.appex/
+            ls -la build/Build/Products/Release-iphoneos/DaywiseWidget.appex/
           else
             echo "WARNING: Widget extension not found!"
           fi
 
       - name: Patch widget Info.plist with NSExtension
         run: |
-          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist"
+          WIDGET_PLIST="build/Build/Products/Release-iphoneos/DaywiseWidget.appex/Info.plist"
 
           if [ ! -f "$WIDGET_PLIST" ]; then
             echo "ERROR: widget Info.plist not found at $WIDGET_PLIST"
@@ -76,14 +79,14 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :NSExtension" "$WIDGET_PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSExtension dict" "$WIDGET_PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPointIdentifier string com.apple.widgetkit-extension" "$WIDGET_PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPrincipalClass string ScheduleWidget.ScheduleWidgetBundle" "$WIDGET_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPrincipalClass string DaywiseWidget.ScheduleWidgetBundle" "$WIDGET_PLIST"
 
-          echo "=== Patched ScheduleWidget.appex/Info.plist ==="
+          echo "=== Patched DaywiseWidget.appex/Info.plist ==="
           plutil -p "$WIDGET_PLIST"
 
       - name: Verify embedded Info.plist files
         run: |
-          WIDGET_PLIST="build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist"
+          WIDGET_PLIST="build/Build/Products/Release-iphoneos/DaywiseWidget.appex/Info.plist"
 
           if ! plutil -extract NSExtension xml1 -o - "$WIDGET_PLIST" > /dev/null 2>&1; then
             echo "ERROR: NSExtension still missing after patch"
@@ -93,19 +96,19 @@ jobs:
 
       - name: Sign with ldid (entitlements)
         run: |
-          ldid -SSources/ScheduleApp/ScheduleApp.entitlements build/Build/Products/Release-iphoneos/ScheduleApp.app/ScheduleApp
+          ldid -SSources/ScheduleApp/ScheduleApp.entitlements build/Build/Products/Release-iphoneos/Daywise.app/Daywise
           
-          if [ -f "build/Build/Products/Release-iphoneos/ScheduleWidget.appex/ScheduleWidget" ]; then
+          if [ -f "build/Build/Products/Release-iphoneos/DaywiseWidget.appex/DaywiseWidget" ]; then
             echo "Signing widget extension..."
-            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements build/Build/Products/Release-iphoneos/ScheduleWidget.appex/ScheduleWidget
+            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements build/Build/Products/Release-iphoneos/DaywiseWidget.appex/DaywiseWidget
             echo "Widget Info.plist:"
-            plutil -p build/Build/Products/Release-iphoneos/ScheduleWidget.appex/Info.plist
+            plutil -p build/Build/Products/Release-iphoneos/DaywiseWidget.appex/Info.plist
           fi
 
       - name: Package IPA manually
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/ScheduleApp.app"
-          WIDGET_APPEX="build/Build/Products/Release-iphoneos/ScheduleWidget.appex"
+          APP_PATH="build/Build/Products/Release-iphoneos/Daywise.app"
+          WIDGET_APPEX="build/Build/Products/Release-iphoneos/DaywiseWidget.appex"
           
           rm -rf Payload
           mkdir -p Payload
@@ -113,26 +116,44 @@ jobs:
           
           if [ -d "$WIDGET_APPEX" ]; then
             echo "Embedding widget extension..."
-            mkdir -p "Payload/ScheduleApp.app/PlugIns"
-            cp -r "$WIDGET_APPEX" "Payload/ScheduleApp.app/PlugIns/"
-            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements "Payload/ScheduleApp.app/PlugIns/ScheduleWidget.appex/ScheduleWidget"
+            mkdir -p "Payload/Daywise.app/PlugIns"
+            cp -r "$WIDGET_APPEX" "Payload/Daywise.app/PlugIns/"
+            ldid -SSources/ScheduleWidget/ScheduleWidget.entitlements "Payload/Daywise.app/PlugIns/DaywiseWidget.appex/DaywiseWidget"
             echo "Widget embedded successfully"
           else
             echo "ERROR: Widget extension not found at $WIDGET_APPEX"
           fi
           
           echo "Checking final IPA structure..."
-          ls -la Payload/ScheduleApp.app/
-          if [ -d "Payload/ScheduleApp.app/PlugIns" ]; then
-            ls -la Payload/ScheduleApp.app/PlugIns/
+          ls -la Payload/Daywise.app/
+          if [ -d "Payload/Daywise.app/PlugIns" ]; then
+            ls -la Payload/Daywise.app/PlugIns/
           fi
           
-          zip -r ScheduleApp.ipa Payload
+          zip -r Daywise.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: Daywise-IPA
+          path: Daywise.ipa
+          retention-days: 7
+
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    needs: build
+    if: success()
+    steps:
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: Daywise-IPA
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
-          tag_name: ${{ steps.version.outputs.version }}
-          name: Release ${{ steps.version.outputs.version }}
-          files: ScheduleApp.ipa
+          tag_name: ${{ needs.build.outputs.version }}
+          name: Release ${{ needs.build.outputs.version }}
+          files: Daywise.ipa
           generate_release_notes: true

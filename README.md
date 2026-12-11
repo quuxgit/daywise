@@ -1,62 +1,87 @@
-# School Schedule App
+# Daywise
 
-Нативное iOS-приложение для управления расписанием событий (школа, репетитор, совещание и другое) с виджетом. Предназначено для джейлбрейкнутых устройств (TrollStore, iOS 18+). Устанавливается через IPA, подпись Apple не требуется.
+Native iOS schedule planner for work, study, training, and personal tasks. Features a home screen widget and flexible recurrence rules. Designed for jailbroken devices (TrollStore, iOS 17+). Installs via IPA, no Apple signature required.
 
-## Возможности
+## Features
 
-- Добавление, редактирование и удаление событий
-- Настройка дня недели, времени и типа события
-- Виджет на главном экране: ближайшее событие
-- Общие данные между приложением и виджетом через App Groups
+- Universal event scheduler with custom categories
+- Day, week, and list views with visual time grid
+- Recurring events (weekly, biweekly) with custom day selection
+- Event exceptions and end dates
+- Custom categories with colors and icons
+- Configurable schedule display range
+- Home screen widget showing upcoming events
+- Light and dark theme support
+- Data shared between app and widget via App Groups
 
-## Сборка
+## Building
 
-Проект не содержит `.xcodeproj` — создайте его в Xcode вручную:
-
-1. Откройте Xcode → Create a new project → App (SwiftUI)
-2. Название: `ScheduleApp`, интерфейс: SwiftUI, язык: Swift
-3. Добавьте все `.swift` файлы из `Sources/` в проект
-4. Добавьте два таргета: основное приложение и виджет-экстеншн (`ScheduleWidget`)
-5. Настройте App Groups: `group.schoolschedule.app` в обоих таргетах (Capabilities → App Groups)
-6. В виджете добавьте `widgetBundle` с основным виджетом
-7. Соберите через `xcodebuild` или Xcode
-
-Сборка через GitHub Actions:
+The project uses XcodeGen to generate the Xcode project from `project.yml`:
 
 ```bash
-# В репозитории уже есть .github/workflows/build-ipa.yml
-# Запускается при пуше в main или вручную (workflow_dispatch)
-# Требуется macOS-раннер (GitHub предоставляет)
+# Install XcodeGen (if not installed)
+brew install xcodegen
+
+# Generate Xcode project
+xcodegen generate
+
+# Open project
+open Daywise.xcodeproj
 ```
 
-IPA публикуется в Releases при создании тега. Установите его через TrollStore на джейлбрейкнутом iPhone.
+Configure App Groups in both targets:
+- Main app: `Daywise`
+- Widget extension: `DaywiseWidget`
+- App Group ID: `group.daywise.app`
 
-## Структура
+Build via `xcodebuild` or Xcode. GitHub Actions workflow included for automated IPA builds.
+
+## Architecture
 
 ```
-school-schedule-app/
-├── Sources/
-│   ├── Shared/
-│   │   └── AppGroup.swift
-│   ├── ScheduleApp/
-│   │   ├── ScheduleApp.swift
-│   │   ├── ContentView.swift
-│   │   ├── AddEventView.swift
-│   │   ├── SettingsView.swift
-│   │   ├── Event.swift
-│   │   └── EventStore.swift
-│   └── ScheduleWidget/
-│       ├── ScheduleWidget.swift
-│       ├── WidgetEntry.swift
-│       └── WidgetTimeline.swift
-├── ExportOptions.plist
-├── .github/
-│   └── workflows/
-│       └── build-ipa.yml
-├── .gitignore
-└── README.md
+Sources/
+├── ScheduleApp/
+│   ├── DaywiseApp.swift           # App entry point
+│   ├── AppGroup.swift             # Shared UserDefaults container
+│   ├── Models/
+│   │   ├── Event.swift            # Event data model with recurrence
+│   │   ├── Category.swift         # User-defined categories
+│   │   ├── AppSettings.swift      # User preferences
+│   │   └── Recurrence.swift       # Recurrence rule types
+│   ├── Services/
+│   │   ├── EventStore.swift       # Data persistence and CRUD
+│   │   └── RecurrenceService.swift # Recurrence expansion logic
+│   ├── Views/
+│   │   ├── ScheduleView.swift     # Main view with mode switcher
+│   │   ├── DayGridView.swift      # Single day time grid
+│   │   ├── WeekGridView.swift     # Week time grid
+│   │   ├── ListScheduleView.swift # List view
+│   │   ├── AddEventView.swift     # Event creation form
+│   │   ├── EventDetailView.swift  # Event detail sheet
+│   │   ├── SettingsView.swift     # App settings
+│   │   └── CategoryManagerView.swift # Category CRUD
+│   └── Extensions/
+│       └── Color+Hex.swift        # Hex color support
+└── ScheduleWidget/
+    ├── ScheduleWidget.swift       # Widget views
+    ├── WidgetEntry.swift          # Timeline entry model
+    └── WidgetTimeline.swift       # Timeline provider
 ```
 
-## Лицензия
+## Data Model
+
+**Event**: Title, start date/time, duration, category, location, notes, reminder, recurrence rule.
+
+**Recurrence**: None, weekly (specific days), biweekly (specific days + anchor date). Optional end date and exception dates for skipping specific occurrences.
+
+**Category**: User-created with name, color, and SF Symbol icon. Default categories provided on first launch.
+
+**Settings**: First day of week, schedule display hours, theme mode. Stored in App Group for widget access.
+
+## Installation
+
+Install via TrollStore on a jailbroken device. IPA artifacts are published in Releases when a tag is created.
+
+## License
 
 MIT

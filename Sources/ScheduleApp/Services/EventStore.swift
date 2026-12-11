@@ -1,0 +1,134 @@
+import Foundation
+import Combine
+
+final class EventStore: ObservableObject {
+  @Published var events: [Event] = []
+  @Published var categories: [Category] = []
+  @Published var settings: AppSettings = .default
+  
+  private let recurrenceService: RecurrenceService
+  
+  init(recurrenceService: RecurrenceService = RecurrenceService()) {
+    self.recurrenceService = recurrenceService
+    load()
+  }
+  
+  func load() {
+    if let eventsData = AppGroup.userDefaults.data(forKey: AppGroup.eventsKey) {
+      events = (try? JSONDecoder().decode([Event].self, from: eventsData)) ?? []
+    }
+    
+    if let categoriesData = AppGroup.userDefaults.data(forKey: AppGroup.categoriesKey) {
+      categories = (try? JSONDecoder().decode([Category].self, from: categoriesData)) ?? []
+    }
+    
+    if categories.isEmpty {
+      categories = Category.defaultCategories
+      saveCategories()
+    }
+    
+    if let settingsData = AppGroup.userDefaults.data(forKey: AppGroup.settingsKey) {
+      settings = (try? JSONDecoder().decode(AppSettings.self, from: settingsData)) ?? .default
+    }
+  }
+  
+  func save() {
+    if let data = try? JSONEncoder().encode(events) {
+      AppGroup.userDefaults.set(data, forKey: AppGroup.eventsKey)
+    }
+  }
+  
+  private func saveCategories() {
+    if let data = try? JSONEncoder().encode(categories) {
+      AppGroup.userDefaults.set(data, forKey: AppGroup.categoriesKey)
+    }
+  }
+  
+  func saveSettings() {
+    if let data = try? JSONEncoder().encode(settings) {
+      AppGroup.userDefaults.set(data, forKey: AppGroup.settingsKey)
+    }
+  }
+  
+  func add(_ event: Event) {
+    events.append(event)
+    save()
+  }
+  
+  func update(_ event: Event) {
+    guard let index = events.firstIndex(where: { $0.id == event.id }) else { return }
+    events[index] = event
+    save()
+  }
+  
+  func delete(_ event: Event) {
+    events.removeAll { $0.id == event.id }
+    save()
+  }
+  
+  func addCategory(_ category: Category) {
+    categories.append(category)
+    saveCategories()
+  }
+  
+  func updateCategory(_ category: Category) {
+    guard let index = categories.firstIndex(where: { $0.id == category.id }) else { return }
+    categories[index] = category
+    saveCategories()
+  }
+  
+  func deleteCategory(_ category: Category) throws {
+    let hasEvents = events.contains { $0.categoryId == category.id }
+    guard !hasEvents else {
+      throw CategoryError.hasAssociatedEvents
+    }
+    categories.removeAll { $0.id == category.id }
+    saveCategories()
+  }
+  
+  func category(for id: UUID) -> Category? {
+    categories.first { $0.id == id }
+  }
+  
+  func occurrences(in dateRange: DateInterval) -> [EventOccurrence] {
+    events.flatMap { event in
+      recurrenceService.occurrences(for: event, in: dateRange)
+    }.sorted { $0.occurrenceDate < $1.occurrenceDate }
+  }
+  
+  func occurrencesForDay(_ date: Date) -> [EventOccurrence] {
+    let calendar = Calendar.current
+    guard let start = calendar.startOfDay(for: date),
+          let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+      return []
+    }
+    let range = DateInterval(start: start, end: end)
+    return occurrences(in: range)
+  }
+  
+  func currentOrNextOccurrence() -> EventOccurrence? {
+    let now = Date()
+    let calendar = Calendar.current
+    
+    guard let startOfDay = calendar.startOfDay(for: now),
+          let endOfWeek = calendar.date(byAdding: .day, value: 7, to: now) else {
+      return nil
+    }
+    
+    let range = DateInterval(start: startOfDay, end: endOfWeek)
+    let upcoming = occurrences(in: range).filter { $0.occurrenceDate >= now }
+    
+    return upcoming.first
+  }
+  
+  enum CategoryError: LocalizedError {
+    case hasAssociatedEvents
+    
+    var errorDescription: String? {
+      switch self {
+      case .hasAssociatedEvents:
+        return "Cannot delete category with associated events"
+      }
+    }
+  }
+}
