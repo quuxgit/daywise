@@ -45,15 +45,24 @@ struct DayGridView: View {
   }
   
   private var eventBlocks: some View {
-    ForEach(occurrences) { occurrence in
-      if let category = store.category(for: occurrence.categoryId),
-         let position = calculatePosition(for: occurrence) {
-        EventBlockView(occurrence: occurrence, category: category)
-          .frame(height: position.height)
-          .offset(x: 60, y: position.y)
-          .onTapGesture {
-            selectedOccurrence = occurrence
-          }
+    GeometryReader { geometry in
+      let availableWidth = geometry.size.width - 60
+      let layoutInfos = OverlapLayoutService.layoutOccurrences(occurrences)
+      
+      ForEach(layoutInfos, id: \.occurrence.id) { layoutInfo in
+        if let category = store.category(for: layoutInfo.occurrence.categoryId),
+           let position = calculatePosition(for: layoutInfo.occurrence) {
+          
+          let columnWidth = availableWidth / CGFloat(layoutInfo.columnCount)
+          let xOffset = 60 + CGFloat(layoutInfo.slotIndex) * columnWidth
+          
+          EventBlockView(occurrence: layoutInfo.occurrence, category: category)
+            .frame(width: columnWidth - 2, height: position.height)
+            .offset(x: xOffset + 1, y: position.y)
+            .onTapGesture {
+              selectedOccurrence = layoutInfo.occurrence
+            }
+        }
       }
     }
   }

@@ -44,6 +44,17 @@ targets:
     info:
       path: Sources/ScheduleWidget/Info.plist
 
+  DaywiseTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests/DaywiseTests
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.daywise.DaywiseTests
+    dependencies:
+      - target: Daywise
+
 configs:
   Debug:
     base: Debug
@@ -56,8 +67,12 @@ schemes:
       targets:
         Daywise: all
         DaywiseWidget: all
+        DaywiseTests: [test]
     run:
       config: Debug
+    test:
+      targets:
+        - DaywiseTests
 
   DaywiseWidget:
     build:
