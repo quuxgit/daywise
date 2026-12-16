@@ -12,8 +12,7 @@ struct LessonScheduleSetupView: View {
   @State private var showingSavedTemplates = false
   @State private var showingImportExport = false
   @State private var selectedDay = 1
-  @State private var editingLessonIndex: Int?
-  @State private var editingLessonDay: Int?
+  @State private var editingLesson: EditingLesson?
   
   private let reminderOptions = [5, 10, 15, 30, 60]
   private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -22,19 +21,6 @@ struct LessonScheduleSetupView: View {
     let id = UUID()
     let day: Int
     let index: Int
-  }
-  
-  private var editingLessonBinding: Binding<EditingLesson?> {
-    Binding(
-      get: {
-        guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
-        return EditingLesson(day: day, index: index)
-      },
-      set: { (newValue: EditingLesson?) in
-        editingLessonDay = newValue?.day
-        editingLessonIndex = newValue?.index
-      }
-    )
   }
   
   var body: some View {
@@ -86,7 +72,7 @@ struct LessonScheduleSetupView: View {
       .sheet(isPresented: $showingImportExport) {
         ImportExportView(template: $template)
       }
-      .sheet(item: $editingLessonBinding) { editingLesson in
+      .sheet(item: $editingLesson) { editingLesson in
         if let lessons = template.scheduleByDay[editingLesson.day],
            editingLesson.index < lessons.count {
           EditLessonView(lesson: Binding(
@@ -224,8 +210,7 @@ struct LessonScheduleSetupView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-              editingLessonDay = selectedDay
-              editingLessonIndex = index
+              editingLesson = EditingLesson(day: selectedDay, index: index)
             }
             
             Spacer()
