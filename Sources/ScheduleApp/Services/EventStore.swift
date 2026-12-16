@@ -1,10 +1,12 @@
 import Foundation
 import Combine
+import WidgetKit
 
 final class EventStore: ObservableObject {
   @Published var events: [Event] = []
   @Published var categories: [Category] = []
   @Published var settings: AppSettings = .default
+  @Published var savedTemplates: [LessonScheduleTemplate] = []
   
   private let recurrenceService: RecurrenceService
   #if !WIDGET_EXTENSION
@@ -44,24 +46,57 @@ final class EventStore: ObservableObject {
     if let settingsData = AppGroup.userDefaults.data(forKey: AppGroup.settingsKey) {
       settings = (try? JSONDecoder().decode(AppSettings.self, from: settingsData)) ?? .default
     }
+    
+    if let templatesData = AppGroup.userDefaults.data(forKey: AppGroup.templatesKey) {
+      savedTemplates = (try? JSONDecoder().decode([LessonScheduleTemplate].self, from: templatesData)) ?? []
+    }
   }
   
   func save() {
     if let data = try? JSONEncoder().encode(events) {
       AppGroup.userDefaults.set(data, forKey: AppGroup.eventsKey)
     }
+    #if !WIDGET_EXTENSION
+    WidgetCenter.shared.reloadAllTimelines()
+    #endif
   }
   
   private func saveCategories() {
     if let data = try? JSONEncoder().encode(categories) {
       AppGroup.userDefaults.set(data, forKey: AppGroup.categoriesKey)
     }
+    #if !WIDGET_EXTENSION
+    WidgetCenter.shared.reloadAllTimelines()
+    #endif
   }
   
   func saveSettings() {
     if let data = try? JSONEncoder().encode(settings) {
       AppGroup.userDefaults.set(data, forKey: AppGroup.settingsKey)
     }
+    #if !WIDGET_EXTENSION
+    WidgetCenter.shared.reloadAllTimelines()
+    #endif
+  }
+  
+  func saveTemplates() {
+    if let data = try? JSONEncoder().encode(savedTemplates) {
+      AppGroup.userDefaults.set(data, forKey: AppGroup.templatesKey)
+    }
+  }
+  
+  func saveTemplate(_ template: LessonScheduleTemplate) {
+    if let index = savedTemplates.firstIndex(where: { $0.id == template.id }) {
+      savedTemplates[index] = template
+    } else {
+      savedTemplates.append(template)
+    }
+    saveTemplates()
+  }
+  
+  func deleteTemplate(_ template: LessonScheduleTemplate) {
+    savedTemplates.removeAll { $0.id == template.id }
+    saveTemplates()
   }
   
   func add(_ event: Event) {
@@ -173,6 +208,24 @@ final class EventStore: ObservableObject {
     let upcoming = occurrences(in: range).filter { $0.occurrenceDate >= now }
     
     return upcoming.first
+  }
+  
+  func bulkUpdateEvents(matching title: String, with updates: (inout Event) -> Void) {
+    var updated = false
+    for index in events.indices {
+      if events[index].title == title {
+        updates(&events[index])
+        updated = true
+      }
+    }
+    if updated {
+      save()
+      #if !WIDGET_EXTENSION
+      Task {
+        await rescheduleAllNotifications()
+      }
+      #endif
+    }
   }
   
   enum CategoryError: LocalizedError {

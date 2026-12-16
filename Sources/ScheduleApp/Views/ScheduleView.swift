@@ -5,6 +5,9 @@ struct ScheduleView: View {
   @State private var selectedView: ViewMode = .week
   @State private var selectedDate = Date()
   @State private var showingAddEvent = false
+  @State private var showingLessonSchedule = false
+  @State private var showingEventTypeChoice = false
+  @State private var showingBulkEdit = false
   
   enum ViewMode: String, CaseIterable {
     case day = "Day"
@@ -34,8 +37,26 @@ struct ScheduleView: View {
           }
         }
         ToolbarItem(placement: .navigationBarTrailing) {
-          Button {
-            showingAddEvent = true
+          Menu {
+            Button {
+              showingAddEvent = true
+            } label: {
+              Label("Add Event", systemImage: "calendar.badge.plus")
+            }
+            
+            Button {
+              showingLessonSchedule = true
+            } label: {
+              Label("Create Lesson Schedule", systemImage: "book.fill")
+            }
+            
+            Divider()
+            
+            Button {
+              showingBulkEdit = true
+            } label: {
+              Label("Bulk Edit Events", systemImage: "square.and.pencil")
+            }
           } label: {
             Image(systemName: "plus")
           }
@@ -43,6 +64,12 @@ struct ScheduleView: View {
       }
       .sheet(isPresented: $showingAddEvent) {
         AddEventView()
+      }
+      .sheet(isPresented: $showingLessonSchedule) {
+        LessonScheduleSetupView()
+      }
+      .sheet(isPresented: $showingBulkEdit) {
+        BulkEditView()
       }
     }
   }

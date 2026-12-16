@@ -1,8 +1,10 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct DaywiseApp: App {
   @StateObject private var store = EventStore()
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
     WindowGroup {
@@ -11,6 +13,11 @@ struct DaywiseApp: App {
         .preferredColorScheme(colorScheme)
         .task {
           await initializeNotifications()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+          if newPhase == .background {
+            WidgetCenter.shared.reloadAllTimelines()
+          }
         }
     }
   }

@@ -6,4 +6,5 @@ enum AppGroup {
   static let eventsKey = "scheduled_events"
   static let categoriesKey = "categories"
   static let settingsKey = "app_settings"
+  static let templatesKey = "lesson_templates"
 }
