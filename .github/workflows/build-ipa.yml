@@ -136,12 +136,39 @@ jobs:
           fi
           
           zip -r Daywise.ipa Payload
+          
+          # Create unsigned version for Impactor
+          echo "Creating unsigned IPA for Impactor..."
+          rm -rf Payload-unsigned
+          mkdir -p Payload-unsigned
+          cp -r "$APP_PATH" Payload-unsigned/Daywise.app
+          
+          if [ -d "$WIDGET_APPEX" ]; then
+            mkdir -p "Payload-unsigned/Daywise.app/PlugIns"
+            cp -r "$WIDGET_APPEX" "Payload-unsigned/Daywise.app/PlugIns/"
+          fi
+          
+          # Remove any existing signatures
+          find Payload-unsigned -name "_CodeSignature" -type d -exec rm -rf {} + 2>/dev/null || true
+          find Payload-unsigned -name "*.mobileprovision" -delete 2>/dev/null || true
+          
+          zip -r Daywise-unsigned.ipa Payload-unsigned
+          mv Payload-unsigned Payload
 
-      - name: Upload IPA artifact
+      - name: Upload signed IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Daywise-IPA
+          name: Daywise-IPA-Signed
           path: Daywise.ipa
+          retention-days: 7
+
+      - name: Upload unsigned IPA artifact (for Impactor)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Daywise-IPA-Unsigned
+          path: |
+            Daywise-unsigned.ipa
+            Sources/ScheduleApp/ScheduleApp.entitlements
           retention-days: 7
 
   release:
@@ -150,15 +177,34 @@ jobs:
     needs: build
     if: success()
     steps:
-      - name: Download IPA artifact
+      - name: Download signed IPA
         uses: actions/download-artifact@v4
         with:
-          name: Daywise-IPA
+          name: Daywise-IPA-Signed
+          path: signed
+
+      - name: Download unsigned IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: Daywise-IPA-Unsigned
+          path: unsigned
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ needs.build.outputs.version }}
           name: Release ${{ needs.build.outputs.version }}
-          files: Daywise.ipa
+          body: |
+            ## Installation
+            
+            ### TrollStore (recommended)
+            Download `Daywise.ipa` and install via TrollStore
+            
+            ### Impactor/Sideloading
+            Download `Daywise-unsigned.ipa` and `ScheduleApp.entitlements`
+            Use with Cydia Impactor or similar sideloading tools
+          files: |
+            signed/Daywise.ipa
+            unsigned/Daywise-unsigned.ipa
+            unsigned/ScheduleApp.entitlements
           generate_release_notes: true
