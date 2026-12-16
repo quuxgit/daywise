@@ -18,6 +18,25 @@ struct LessonScheduleSetupView: View {
   private let reminderOptions = [5, 10, 15, 30, 60]
   private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
   
+  struct EditingLesson: Identifiable {
+    let id = UUID()
+    let day: Int
+    let index: Int
+  }
+  
+  private var editingLessonBinding: Binding<EditingLesson?> {
+    Binding(
+      get: {
+        guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
+        return EditingLesson(day: day, index: index)
+      },
+      set: { (newValue: EditingLesson?) in
+        editingLessonDay = newValue?.day
+        editingLessonIndex = newValue?.index
+      }
+    )
+  }
+  
   var body: some View {
     NavigationView {
       VStack(spacing: 0) {
@@ -83,25 +102,6 @@ struct LessonScheduleSetupView: View {
         }
       }
     }
-  }
-  
-  struct EditingLesson: Identifiable {
-    let id = UUID()
-    let day: Int
-    let index: Int
-  }
-  
-  private var editingLessonBinding: Binding<EditingLesson?> {
-    Binding(
-      get: {
-        guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
-        return EditingLesson(day: day, index: index)
-      },
-      set: { (newValue: EditingLesson?) in
-        editingLessonDay = newValue?.day
-        editingLessonIndex = newValue?.index
-      }
-    )
   }
   
   private var canCreate: Bool {
