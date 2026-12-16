@@ -67,23 +67,17 @@ struct LessonScheduleSetupView: View {
       .sheet(isPresented: $showingImportExport) {
         ImportExportView(template: $template)
       }
-      .sheet(item: Binding(
-        get: {
-          guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
-          return EditingLesson(day: day, index: index)
-        },
-        set: { newValue in
-          editingLessonDay = newValue?.day
-          editingLessonIndex = newValue?.index
-        }
-      )) { editingLesson in
-        if var lessons = template.scheduleByDay[editingLesson.day],
+      .sheet(item: $editingLessonBinding) { editingLesson in
+        if let lessons = template.scheduleByDay[editingLesson.day],
            editingLesson.index < lessons.count {
           EditLessonView(lesson: Binding(
-            get: { lessons[editingLesson.index] },
+            get: { template.scheduleByDay[editingLesson.day]?[editingLesson.index] ?? lessons[editingLesson.index] },
             set: { newLesson in
-              lessons[editingLesson.index] = newLesson
-              template.scheduleByDay[editingLesson.day] = lessons
+              var updatedLessons = template.scheduleByDay[editingLesson.day] ?? []
+              if editingLesson.index < updatedLessons.count {
+                updatedLessons[editingLesson.index] = newLesson
+                template.scheduleByDay[editingLesson.day] = updatedLessons
+              }
             }
           ))
         }
@@ -95,6 +89,19 @@ struct LessonScheduleSetupView: View {
     let id = UUID()
     let day: Int
     let index: Int
+  }
+  
+  private var editingLessonBinding: Binding<EditingLesson?> {
+    Binding(
+      get: {
+        guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
+        return EditingLesson(day: day, index: index)
+      },
+      set: { (newValue: EditingLesson?) in
+        editingLessonDay = newValue?.day
+        editingLessonIndex = newValue?.index
+      }
+    )
   }
   
   private var canCreate: Bool {
