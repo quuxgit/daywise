@@ -8,30 +8,35 @@ struct LessonScheduleSetupView: View {
   @State private var selectedCategoryId: UUID?
   @State private var hasReminder = false
   @State private var reminderMinutes = 15
-  @State private var editingBreakIndex: Int?
-  @State private var editingLesson: LessonScheduleTemplate.LessonSlot?
-  @State private var showingLessonEditor = false
   @State private var saveAsTemplate = false
-  @State private var showingPresets = false
   @State private var showingSavedTemplates = false
   @State private var showingImportExport = false
+  @State private var selectedDay = 1
+  @State private var editingLessonIndex: Int?
+  @State private var editingLessonDay: Int?
   
-  private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
   private let reminderOptions = [5, 10, 15, 30, 60]
+  private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
   
   var body: some View {
     NavigationView {
-      Form {
-        quickActionsSection
-        templateNameSection
-        scheduleSettingsSection
-        activeDaysSection
-        lessonsSection
-        breaksSection
-        categorySection
-        reminderSection
-        summerExclusionSection
-        saveTemplateSection
+      VStack(spacing: 0) {
+        dayTabsHeader
+        
+        Form {
+          if selectedDay == 0 {
+            quickActionsSection
+            templateNameSection
+            scheduleSettingsSection
+            categorySection
+            reminderSection
+            summerExclusionSection
+            saveTemplateSection
+          } else {
+            dayLessonsSection
+            breaksSection
+          }
+        }
       }
       .navigationTitle("Lesson Schedule")
       .navigationBarTitleDisplayMode(.inline)
@@ -53,11 +58,6 @@ struct LessonScheduleSetupView: View {
           selectedCategoryId = store.categories.first?.id
         }
       }
-      .sheet(isPresented: $showingLessonEditor) {
-        if let index = template.lessons.firstIndex(where: { $0.id == editingLesson?.id }) {
-          EditLessonView(lesson: $template.lessons[index])
-        }
-      }
       .sheet(isPresented: $showingSavedTemplates) {
         SavedTemplatesView(onSelect: { selectedTemplate in
           template = selectedTemplate
@@ -67,7 +67,83 @@ struct LessonScheduleSetupView: View {
       .sheet(isPresented: $showingImportExport) {
         ImportExportView(template: $template)
       }
+      .sheet(item: Binding(
+        get: {
+          guard let day = editingLessonDay, let index = editingLessonIndex else { return nil }
+          return EditingLesson(day: day, index: index)
+        },
+        set: { newValue in
+          editingLessonDay = newValue?.day
+          editingLessonIndex = newValue?.index
+        }
+      )) { editingLesson in
+        if var lessons = template.scheduleByDay[editingLesson.day],
+           editingLesson.index < lessons.count {
+          EditLessonView(lesson: Binding(
+            get: { lessons[editingLesson.index] },
+            set: { newLesson in
+              lessons[editingLesson.index] = newLesson
+              template.scheduleByDay[editingLesson.day] = lessons
+            }
+          ))
+        }
+      }
     }
+  }
+  
+  struct EditingLesson: Identifiable {
+    let id = UUID()
+    let day: Int
+    let index: Int
+  }
+  
+  private var canCreate: Bool {
+    !template.name.isEmpty && !template.scheduleByDay.isEmpty && selectedCategoryId != nil
+  }
+  
+  private var dayTabsHeader: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 0) {
+        Button {
+          selectedDay = 0
+        } label: {
+          Text("General")
+            .font(.subheadline)
+            .fontWeight(selectedDay == 0 ? .semibold : .regular)
+            .foregroundColor(selectedDay == 0 ? .white : .primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(selectedDay == 0 ? Color.blue : Color.clear)
+            .cornerRadius(8)
+        }
+        
+        ForEach(1...7, id: \.self) { day in
+          Button {
+            selectedDay = day
+          } label: {
+            VStack(spacing: 2) {
+              Text(weekdays[day - 1])
+                .font(.subheadline)
+                .fontWeight(selectedDay == day ? .semibold : .regular)
+              
+              if let lessons = template.scheduleByDay[day], !lessons.isEmpty {
+                Text("\(lessons.count)")
+                  .font(.caption2)
+                  .foregroundColor(selectedDay == day ? .white.opacity(0.8) : .secondary)
+              }
+            }
+            .foregroundColor(selectedDay == day ? .white : .primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(selectedDay == day ? Color.blue : Color.clear)
+            .cornerRadius(8)
+          }
+        }
+      }
+      .padding(.horizontal)
+      .padding(.vertical, 8)
+    }
+    .background(Color(uiColor: .systemGroupedBackground))
   }
   
   private var quickActionsSection: some View {
@@ -91,10 +167,6 @@ struct LessonScheduleSetupView: View {
     }
   }
   
-  private var canCreate: Bool {
-    !template.name.isEmpty && !template.lessons.isEmpty && selectedCategoryId != nil
-  }
-  
   private var templateNameSection: some View {
     Section {
       TextField("Schedule Name", text: $template.name)
@@ -116,93 +188,97 @@ struct LessonScheduleSetupView: View {
     }
   }
   
-  private var activeDaysSection: some View {
-    Section(header: Text("Active Days")) {
-      HStack(spacing: 8) {
-        ForEach(1...7, id: \.self) { day in
-          DayChip(
-            label: weekdays[day - 1],
-            isSelected: template.activeDays.contains(day)
-          )
-          .onTapGesture {
-            if template.activeDays.contains(day) {
-              template.activeDays.remove(day)
-            } else {
-              template.activeDays.insert(day)
-            }
-          }
-        }
-      }
-    }
-  }
-  
-  private var lessonsSection: some View {
-    Section(header: Text("Lessons")) {
-      ForEach(template.lessons.indices, id: \.self) { index in
-        HStack {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(template.lessons[index].title)
-              .font(.body)
-            
-            let time = template.calculateLessonTime(position: template.lessons[index].position)
-            let timeString = formatTimeRange(start: time.start, end: time.end)
-            Text(timeString)
-              .font(.caption)
-              .foregroundColor(.secondary)
-            
-            if let location = template.lessons[index].location, !location.isEmpty {
-              Text(location)
-                .font(.caption2)
+  private var dayLessonsSection: some View {
+    Section(header: Text("\(weekdays[selectedDay - 1]) Lessons")) {
+      let lessons = template.scheduleByDay[selectedDay] ?? []
+      
+      if lessons.isEmpty {
+        Text("No lessons for this day")
+          .foregroundColor(.secondary)
+      } else {
+        ForEach(lessons.indices, id: \.self) { index in
+          let lesson = lessons[index]
+          HStack {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(lesson.title)
+                .font(.body)
+              
+              let time = template.calculateLessonTime(position: lesson.position)
+              let timeString = formatTimeRange(start: time.start, end: time.end)
+              Text(timeString)
+                .font(.caption)
                 .foregroundColor(.secondary)
+              
+              if let location = lesson.location, !location.isEmpty {
+                Text(location)
+                  .font(.caption2)
+                  .foregroundColor(.secondary)
+              }
             }
-          }
-          .contentShape(Rectangle())
-          .onTapGesture {
-            editingLesson = template.lessons[index]
-            showingLessonEditor = true
-          }
-          
-          Spacer()
-          
-          Button(action: {
-            template.lessons.remove(at: index)
-            reindexLessons()
-          }) {
-            Image(systemName: "trash")
-              .foregroundColor(.red)
+            .contentShape(Rectangle())
+            .onTapGesture {
+              editingLessonDay = selectedDay
+              editingLessonIndex = index
+            }
+            
+            Spacer()
+            
+            Button(action: {
+              var updatedLessons = template.scheduleByDay[selectedDay] ?? []
+              updatedLessons.remove(at: index)
+              for i in updatedLessons.indices {
+                updatedLessons[i].position = i
+              }
+              if updatedLessons.isEmpty {
+                template.scheduleByDay.removeValue(forKey: selectedDay)
+              } else {
+                template.scheduleByDay[selectedDay] = updatedLessons
+              }
+            }) {
+              Image(systemName: "trash")
+                .foregroundColor(.red)
+            }
           }
         }
       }
       
       Button("Add Lesson") {
-        addLesson()
+        addLessonToDay(selectedDay)
       }
     }
   }
   
   private var breaksSection: some View {
-    Section(header: Text("Breaks (minutes after each lesson)")) {
-      ForEach(0..<max(1, template.lessons.count), id: \.self) { index in
-        if index < template.breaks.count {
-          HStack {
-            Text("After lesson \(index + 1)")
-            Spacer()
-            TextField("", value: Binding(
-              get: { template.breaks[index] },
-              set: { template.breaks[index] = max(0, $0) }
-            ), format: .number)
-            .keyboardType(.numberPad)
-            .multilineTextAlignment(.trailing)
-            .frame(width: 60)
-            Text("min")
-              .foregroundColor(.secondary)
+    let lessons = template.scheduleByDay[selectedDay] ?? []
+    let lessonCount = lessons.count
+    
+    return Section(header: Text("Breaks (minutes after each lesson)")) {
+      if lessonCount == 0 {
+        Text("Add lessons first")
+          .foregroundColor(.secondary)
+      } else {
+        ForEach(0..<lessonCount, id: \.self) { index in
+          if index < template.breaks.count {
+            HStack {
+              Text("After lesson \(index + 1)")
+              Spacer()
+              TextField("", value: Binding(
+                get: { template.breaks[index] },
+                set: { template.breaks[index] = max(0, $0) }
+              ), format: .number)
+              .keyboardType(.numberPad)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 60)
+              Text("min")
+                .foregroundColor(.secondary)
+            }
           }
         }
-      }
-      
-      if template.breaks.count < template.lessons.count {
-        Button("Add Break") {
-          template.breaks.append(10)
+        
+        if template.breaks.count < lessonCount {
+          Button("Add Break") {
+            template.breaks.append(10)
+          }
         }
       }
     }
@@ -253,24 +329,22 @@ struct LessonScheduleSetupView: View {
     }
   }
   
-  private func addLesson() {
+  private func addLessonToDay(_ day: Int) {
+    var lessons = template.scheduleByDay[day] ?? []
+    let position = lessons.count
+    
     let newLesson = LessonScheduleTemplate.LessonSlot(
       id: UUID(),
-      position: template.lessons.count,
-      title: "Lesson \(template.lessons.count + 1)",
+      position: position,
+      title: "Lesson \(position + 1)",
       location: nil
     )
     
-    template.lessons.append(newLesson)
+    lessons.append(newLesson)
+    template.scheduleByDay[day] = lessons
     
-    if template.breaks.count < template.lessons.count {
+    if template.breaks.count < lessons.count {
       template.breaks.append(10)
-    }
-  }
-  
-  private func reindexLessons() {
-    for (index, _) in template.lessons.enumerated() {
-      template.lessons[index].position = index
     }
   }
   
@@ -320,7 +394,8 @@ struct SavedTemplatesView: View {
               VStack(alignment: .leading, spacing: 4) {
                 Text(template.name)
                   .font(.headline)
-                Text("\(template.lessons.count) lessons • \(template.lessonDurationMinutes) min")
+                let totalLessons = template.scheduleByDay.values.reduce(0) { $0 + $1.count }
+                Text("\(totalLessons) lessons • \(template.lessonDurationMinutes) min")
                   .font(.caption)
                   .foregroundColor(.secondary)
               }

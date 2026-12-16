@@ -6,8 +6,7 @@ struct LessonScheduleTemplate: Codable, Equatable, Identifiable {
   var startTime: Date
   var lessonDurationMinutes: Int
   var breaks: [Int]
-  var activeDays: Set<Int>
-  var lessons: [LessonSlot]
+  var scheduleByDay: [Int: [LessonSlot]]
   var excludeSummerMonths: Bool
   
   struct LessonSlot: Codable, Equatable, Identifiable {
@@ -23,8 +22,7 @@ struct LessonScheduleTemplate: Codable, Equatable, Identifiable {
     startTime: Date = Calendar.current.date(from: DateComponents(hour: 8, minute: 0)) ?? Date(),
     lessonDurationMinutes: Int = 45,
     breaks: [Int] = [10, 10, 15, 10, 10, 10],
-    activeDays: Set<Int> = [1, 2, 3, 4, 5],
-    lessons: [LessonSlot] = [],
+    scheduleByDay: [Int: [LessonSlot]] = [:],
     excludeSummerMonths: Bool = true
   ) {
     self.id = id
@@ -32,9 +30,12 @@ struct LessonScheduleTemplate: Codable, Equatable, Identifiable {
     self.startTime = startTime
     self.lessonDurationMinutes = lessonDurationMinutes
     self.breaks = breaks
-    self.activeDays = activeDays
-    self.lessons = lessons
+    self.scheduleByDay = scheduleByDay
     self.excludeSummerMonths = excludeSummerMonths
+  }
+  
+  var activeDays: Set<Int> {
+    Set(scheduleByDay.keys)
   }
   
   static func preset(shift: Int) -> LessonScheduleTemplate {
@@ -46,8 +47,7 @@ struct LessonScheduleTemplate: Codable, Equatable, Identifiable {
       startTime: startTime,
       lessonDurationMinutes: 45,
       breaks: [10, 10, 15, 10, 10, 10],
-      activeDays: [1, 2, 3, 4, 5],
-      lessons: [],
+      scheduleByDay: [:],
       excludeSummerMonths: true
     )
   }
@@ -87,39 +87,41 @@ struct LessonScheduleTemplate: Codable, Equatable, Identifiable {
     var events: [Event] = []
     let calendar = Calendar.current
     
-    for lesson in lessons {
-      let (start, _) = calculateLessonTime(position: lesson.position)
-      
-      guard let baseDate = calendar.date(from: start) else { continue }
-      
-      let recurrence: RecurrenceRule
-      if excludeSummerMonths {
-        recurrence = RecurrenceRule(
-          type: .weekly(daysOfWeek: activeDays),
-          endDate: nil,
-          exceptionDates: generateSummerExceptions()
+    for (dayOfWeek, lessons) in scheduleByDay {
+      for lesson in lessons {
+        let (start, _) = calculateLessonTime(position: lesson.position)
+        
+        guard let baseDate = calendar.date(from: start) else { continue }
+        
+        let recurrence: RecurrenceRule
+        if excludeSummerMonths {
+          recurrence = RecurrenceRule(
+            type: .weekly(daysOfWeek: [dayOfWeek]),
+            endDate: nil,
+            exceptionDates: generateSummerExceptions()
+          )
+        } else {
+          recurrence = RecurrenceRule(
+            type: .weekly(daysOfWeek: [dayOfWeek]),
+            endDate: nil,
+            exceptionDates: []
+          )
+        }
+        
+        let event = Event(
+          id: UUID(),
+          title: lesson.title,
+          startDate: baseDate,
+          durationMinutes: lessonDurationMinutes,
+          categoryId: categoryId,
+          location: lesson.location,
+          notes: nil,
+          reminderOffsetMinutes: reminderMinutes,
+          recurrence: recurrence
         )
-      } else {
-        recurrence = RecurrenceRule(
-          type: .weekly(daysOfWeek: activeDays),
-          endDate: nil,
-          exceptionDates: []
-        )
+        
+        events.append(event)
       }
-      
-      let event = Event(
-        id: UUID(),
-        title: lesson.title,
-        startDate: baseDate,
-        durationMinutes: lessonDurationMinutes,
-        categoryId: categoryId,
-        location: lesson.location,
-        notes: nil,
-        reminderOffsetMinutes: reminderMinutes,
-        recurrence: recurrence
-      )
-      
-      events.append(event)
     }
     
     return events
